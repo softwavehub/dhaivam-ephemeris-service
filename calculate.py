@@ -7,7 +7,12 @@ rashi/nakshatra/pada for each body, and the sidereal ascendant.
 """
 import sys
 import json
+from datetime import datetime
 import swisseph as swe
+from panchang import panchang_of
+from dasha import mahadasha_sequence, antardasha_sequence, birth_lord_and_balance, years_to_ymd, current_dasha_at
+from doshas import all_doshas
+import legacy_adapter
 
 RASHIS = [
     "Mesha", "Vrishabha", "Mithuna", "Karka", "Simha", "Kanya",
@@ -91,12 +96,41 @@ def main():
         "pada": pada,
     }
 
+    birth_dt = datetime(year, month, day, hour, minute)
+    panchang = panchang_of(bodies["sun"]["longitude"], bodies["moon"]["longitude"], birth_dt.weekday())
+
+    birth_lord, balance_years = birth_lord_and_balance(bodies["moon"]["longitude"])
+    maha_sequence = mahadasha_sequence(bodies["moon"]["longitude"], birth_dt, cycles=2)
+    current_maha = maha_sequence[0]
+    current_antardashas = antardasha_sequence(
+        current_maha["lord"], current_maha["start"],
+        current_maha["duration"]["years"]
+        + current_maha["duration"]["months"] / 12.0
+        + current_maha["duration"]["days"] / 365.25636,
+    )
+
+    current_period = current_dasha_at(maha_sequence, datetime.utcnow()) or current_maha
+
     result = {
         "julian_day": jd,
         "ayanamsa_lahiri": round(ayanamsa, 6),
         "ascendant": ascendant,
         "planets": bodies,
         "house_cusps": [round(c, 6) for c in cusps[1:13]],
+        "panchang": panchang,
+        "doshas": all_doshas(bodies, asc_lon),
+        "dasha": {
+            "birth_balance": {
+                "lord": birth_lord,
+                "duration": years_to_ymd(balance_years),
+            },
+            "mahadasha_sequence": maha_sequence,
+            "current_mahadasha_antardashas": current_antardashas,
+        },
+        "legacy_planet_details": legacy_adapter.build(
+            bodies, ascendant, asc_lon, birth_dt, jd, ayanamsa, panchang,
+            lat, lon, tz_offset, birth_lord, current_period["lord"],
+        ),
     }
     print(json.dumps(result))
 
