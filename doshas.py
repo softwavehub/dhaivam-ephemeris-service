@@ -14,12 +14,17 @@ def house_of(planet_lon, asc_lon):
 
 
 def mangal_dosha(planets, asc_lon):
-    mars_house = house_of(planets["mars"]["longitude"], asc_lon)
-    present = mars_house in MANGAL_HOUSES
+    mars_house_from_lagna = house_of(planets["mars"]["longitude"], asc_lon)
+    mars_house_from_moon = house_of(planets["mars"]["longitude"], planets["moon"]["longitude"])
+    from_lagna = mars_house_from_lagna in MANGAL_HOUSES
+    from_moon = mars_house_from_moon in MANGAL_HOUSES
     return {
-        "present": present,
-        "mars_house_from_lagna": mars_house,
-        "basis": "Mars in houses 1, 2, 4, 7, 8, or 12 from the ascendant (Lagna).",
+        "present": from_lagna or from_moon,
+        "present_from_lagna": from_lagna,
+        "present_from_moon": from_moon,
+        "mars_house_from_lagna": mars_house_from_lagna,
+        "mars_house_from_moon": mars_house_from_moon,
+        "basis": "Mars in houses 1, 2, 4, 7, 8, or 12 from the ascendant (Lagna) or from the Moon.",
     }
 
 
@@ -70,4 +75,46 @@ def all_doshas(planets, asc_lon):
         "mangal_dosha": mangal_dosha(planets, asc_lon),
         "kaal_sarp_dosha": kaal_sarp_dosha(planets, planets["rahu"]["longitude"], planets["ketu"]["longitude"]),
         "pitra_dosha": pitra_dosha_simplified(planets, asc_lon),
+    }
+
+
+def legacy_dosha_shape(planets, asc_lon):
+    """Shaped to match VedicAstroAPI's dosha/mangal-dosh and
+    dosha/kaalsarp-dosh responses, so existing Laravel/Flutter code needs
+    zero changes. Score percentages, cancellation analysis, and remedy text
+    are not implemented (no verified source) and are left null/empty rather
+    than fabricated - see pitra_dosha_simplified's confidence note."""
+    mangal = mangal_dosha(planets, asc_lon)
+    kaalsarp = kaal_sarp_dosha(planets, planets["rahu"]["longitude"], planets["ketu"]["longitude"])
+    pitra = pitra_dosha_simplified(planets, asc_lon)
+
+    return {
+        "mangal_dosh": {
+            "status": 200,
+            "response": {
+                "is_dosha_present": mangal["present"],
+                "is_dosha_present_mars_from_lagna": mangal["present_from_lagna"],
+                "is_dosha_present_mars_from_moon": mangal["present_from_moon"],
+                "bot_response": "Mangal Dosha is present." if mangal["present"] else "No Mangal Dosha.",
+                "score": None,
+                "cancellation": None,
+            },
+        },
+        "kaalsarp_dosh": {
+            "status": 200,
+            "response": {
+                "is_dosha_present": kaalsarp["present"],
+                "bot_response": "Kaal Sarp Dosha is present." if kaalsarp["present"] else "You do not have Kaal-Sarp dosha",
+                "remedies": [],
+            },
+        },
+        "pitra_dosh": {
+            "status": 200,
+            "response": {
+                "is_dosha_present": pitra["present"],
+                "bot_response": "Pitra Dosha may be present (approximate check)." if pitra["present"] else "No Pitra Dosha detected (approximate check).",
+                "confidence": "approximate",
+                "remedies": [],
+            },
+        },
     }

@@ -100,3 +100,43 @@ def current_dasha_at(sequence, at_dt):
         if _dt.fromisoformat(period["start"]) <= at_dt < _dt.fromisoformat(period["end"]):
             return period
     return None
+
+
+def _fmt_date(iso_dt):
+    from datetime import datetime as _dt
+    return _dt.fromisoformat(iso_dt).strftime("%a %b %d %Y")
+
+
+def legacy_dasha_shape(moon_longitude, birth_dt):
+    """Shaped to match VedicAstroAPI's dashas/maha-dasha and
+    dashas/antar-dasha responses (mahadasha/mahadasha_order,
+    antardashas/antardasha_order), so existing Laravel/Flutter code needs
+    zero changes. Covers one full 9-period Vimshottari cycle from birth,
+    same as VedicAstroAPI's own output."""
+    sequence = mahadasha_sequence(moon_longitude, birth_dt, cycles=1)
+
+    mahadasha = [p["lord"] for p in sequence]
+    mahadasha_order = [_fmt_date(p["end"]) for p in sequence]
+
+    antardashas = []
+    antardasha_order = []
+    for p in sequence:
+        duration_years = (
+            p["duration"]["years"]
+            + p["duration"]["months"] / 12.0
+            + p["duration"]["days"] / 365.25636
+        )
+        subs = antardasha_sequence(p["lord"], p["start"], duration_years)
+        antardashas.append([f'{p["lord"]}/{s["lord"]}' for s in subs])
+        antardasha_order.append([_fmt_date(s["end"]) for s in subs])
+
+    return {
+        "maha_dasha": {
+            "status": 200,
+            "response": {"mahadasha": mahadasha, "mahadasha_order": mahadasha_order},
+        },
+        "antar_dasha": {
+            "status": 200,
+            "response": {"antardashas": antardashas, "antardasha_order": antardasha_order},
+        },
+    }

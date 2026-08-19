@@ -1,1 +1,7 @@
 pyswisseph
+PyJHora
+numpy
+pytz
+geocoder
+geopy
+timezonefinder

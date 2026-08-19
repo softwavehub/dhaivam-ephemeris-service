@@ -10,8 +10,9 @@ import json
 from datetime import datetime
 import swisseph as swe
 from panchang import panchang_of
-from dasha import mahadasha_sequence, antardasha_sequence, birth_lord_and_balance, years_to_ymd, current_dasha_at
-from doshas import all_doshas
+from dasha import mahadasha_sequence, antardasha_sequence, birth_lord_and_balance, years_to_ymd, current_dasha_at, legacy_dasha_shape
+from doshas import all_doshas, legacy_dosha_shape
+from varjyam import varjyam_of
 import legacy_adapter
 
 RASHIS = [
@@ -99,6 +100,11 @@ def main():
     birth_dt = datetime(year, month, day, hour, minute)
     panchang = panchang_of(bodies["sun"]["longitude"], bodies["moon"]["longitude"], birth_dt.weekday())
 
+    try:
+        panchang["varjyam"] = varjyam_of(year, month, day, hour, minute, tz_offset, lat, lon)
+    except Exception:
+        panchang["varjyam"] = None
+
     birth_lord, balance_years = birth_lord_and_balance(bodies["moon"]["longitude"])
     maha_sequence = mahadasha_sequence(bodies["moon"]["longitude"], birth_dt, cycles=2)
     current_maha = maha_sequence[0]
@@ -127,6 +133,8 @@ def main():
             "mahadasha_sequence": maha_sequence,
             "current_mahadasha_antardashas": current_antardashas,
         },
+        "legacy_dasha": legacy_dasha_shape(bodies["moon"]["longitude"], birth_dt),
+        "legacy_doshas": legacy_dosha_shape(bodies, asc_lon),
         "legacy_planet_details": legacy_adapter.build(
             bodies, ascendant, asc_lon, birth_dt, jd, ayanamsa, panchang,
             lat, lon, tz_offset, birth_lord, current_period["lord"],
